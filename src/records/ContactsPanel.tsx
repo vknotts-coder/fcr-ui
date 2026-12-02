@@ -78,8 +78,10 @@ export default function ContactsPanel({ customerSfId, contacts, deleteAction, re
         {contacts.map((c) => {
           const s = stateOf(c.id);
           // Only Active contacts are valid reassignment targets (saveRecordEdit's validator requires it) — a
-          // non-Active one offered here would bounce with an opaque error (#540 r2).
-          const others = contacts.filter((o) => o.id !== c.id && o.sfId && o.status === "Active");
+          // non-Active one offered here would bounce with an opaque error (#540 r2). Also exclude any contact
+          // just soft-deleted in its own row this session (#31 review): its server prop still reads Active, but
+          // reassigning onto a now-deleted contact would only be caught by an opaque server re-gate.
+          const others = contacts.filter((o) => o.id !== c.id && o.sfId && o.status === "Active" && stateOf(o.id).phase !== "deleted");
           return (
             <li key={c.id} className="px-4 py-3">
               <div className="flex items-center justify-between gap-3">
