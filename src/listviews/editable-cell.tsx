@@ -135,6 +135,17 @@ export function EditableCell({
     }
   };
 
+  // Keep the row's CURRENT value selectable even when it isn't among the offered options — e.g. a team retired
+  // from the roster, or any legacy/off-list value. A controlled <select value=…> with no matching <option>
+  // renders BLANK, which looks like the cell was cleared; appending the current value makes it display (and a
+  // blur with no change still no-ops in commit(), so nothing is written). Blank "" is already the "—" option.
+  // Forward-port of v0.17.1 (SHA 4dc717c), which was a patch on v0.17.0 and never reached main — so it was
+  // silently reverted for any consumer moving from the 0.17.x pin to the 0.20.0+ line that carries /records.
+  const selectOptions =
+    spec.input === "select" && raw !== "" && !(spec.options ?? []).includes(raw)
+      ? [...(spec.options ?? []), raw]
+      : spec.options ?? [];
+
   return (
     <td className={tdCls}>
       {spec.input === "select" ? (
@@ -146,7 +157,7 @@ export function EditableCell({
           onKeyDown={onKeyDown}
           className={inputCls}
         >
-          {(spec.options ?? []).map((o) => (
+          {selectOptions.map((o) => (
             <option key={o} value={o}>
               {o === "" ? "—" : o}
             </option>
