@@ -4,7 +4,7 @@
 // scope are always honored because every render is a fresh scoped query. Styling mirrors the report
 // builder's TabularGrid (report-results.tsx).
 
-import type { ReactNode } from "react";
+import type { ReactNode, CSSProperties } from "react";
 import Link from "next/link";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
@@ -47,6 +47,12 @@ export type RowAction = {
 
 const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel border-b border-fcr-line whitespace-nowrap";
 
+// Width (px) of the frozen leading rowAction cell, so the first DATA column's sticky offset lines up exactly
+// behind it. Only used when stickyFirstColumn + rowAction are both on.
+const STICKY_LEAD_W = 52;
+// Base classes for a frozen (sticky-left) cell: opaque background so scrolled content can't show through.
+const STICKY_CELL = "sticky z-10 bg-white";
+
 /** Header cell: a link that sorts by this column. Clicking the already-active column flips direction;
  *  a new column starts ascending. Carries aria-sort for assistive tech. The sort href preserves `status`
  *  (the dropdown selection) AND every entry in `baseParams` — the consumer's other querystring params
@@ -54,13 +60,13 @@ const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-f
  *  `baseParams` is set first, then `status`/`sort`/`dir` win on any key collision. Empty/undefined values
  *  are skipped. A consumer whose page state is entirely in the path (e.g. `/list/[object]/[view]`) passes
  *  nothing and gets the prior behavior. */
-export function SortableHeader({ col, sort, status, baseParams }: { col: ReportColumn; sort: ReportSort; status?: string | null; baseParams?: Record<string, string | undefined> }) {
+export function SortableHeader({ col, sort, status, baseParams, className, style }: { col: ReportColumn; sort: ReportSort; status?: string | null; baseParams?: Record<string, string | undefined>; className?: string; style?: CSSProperties }) {
   const active = sort.field === col.key;
   const nextDir = active && sort.dir === "asc" ? "desc" : "asc";
   const ariaSort = active ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
   const caret = active ? (sort.dir === "asc" ? "▲" : "▼") : "";
   return (
-    <th className={thBase} scope="col" aria-sort={ariaSort} style={{ textAlign: col.numeric ? "right" : "left" }}>
+    <th className={`${thBase}${className ? ` ${className}` : ""}`} scope="col" aria-sort={ariaSort} style={{ textAlign: col.numeric ? "right" : "left", ...style }}>
       <Link
         href={`?${sortQuery(col.key, nextDir, status, baseParams)}`}
         className={`inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`}
@@ -82,6 +88,7 @@ export default function ListGrid({
   dateFormat = "iso",
   editable,
   rowAction,
+  stickyFirstColumn = false,
 }: {
   result: TabularResult;
   sort: ReportSort;
@@ -97,7 +104,14 @@ export default function ListGrid({
   editable?: EditableConfig;
   /** Opt-in per-row action slot (a leading cell). Omit for no lead column. See RowAction. */
   rowAction?: RowAction;
+  /** Opt-in: freeze the first column as the table scrolls horizontally, and let that column's text wrap
+   *  (so a long record name stacks instead of forcing the table wide). The frozen zone is the first DATA
+   *  column plus the leading rowAction cell when present. Off by default, so other consumers' tables are
+   *  unchanged. Sticky cells get an opaque background, so they don't pick up the row-hover tint. */
+  stickyFirstColumn?: boolean;
 }) {
+  // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
+  const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
   if (result.rows.length === 0) {
     return <p className="py-10 text-center text-sm text-fcr-steel">No records match this view.</p>;
   }
@@ -111,12 +125,24 @@ export default function ListGrid({
         <thead>
           <tr>
             {rowAction && (
-              <th className={thBase} scope="col">
+              <th
+                className={`${thBase}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`}
+                scope="col"
+                style={stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined}
+              >
                 <span className="sr-only">{rowAction.headerLabel ?? "Actions"}</span>
               </th>
             )}
-            {result.columns.map((c) => (
-              <SortableHeader key={c.key} col={c} sort={sort} status={status} baseParams={baseParams} />
+            {result.columns.map((c, ci) => (
+              <SortableHeader
+                key={c.key}
+                col={c}
+                sort={sort}
+                status={status}
+                baseParams={baseParams}
+                className={ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined}
+                style={ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined}
+              />
             ))}
           </tr>
         </thead>
@@ -148,7 +174,12 @@ export default function ListGrid({
             return (
               <tr key={rowKey} className="hover:bg-fcr-paper/60">
                 {rowAction && (
-                  <td className={td}>{actionId ? rowAction.render(actionId, row) : null}</td>
+                  <td
+                    className={`${td}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`}
+                    style={stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined}
+                  >
+                    {actionId ? rowAction.render(actionId, row) : null}
+                  </td>
                 )}
                 {result.columns.map((c, ci) => {
                   const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
@@ -174,8 +205,20 @@ export default function ListGrid({
                       />
                     );
                   }
+                  // The frozen first column: override nowrap so a long name wraps (with a bounded width so
+                  // the wrap actually engages), stick it left behind any rowAction cell, and give it an
+                  // opaque bg + right border to read as a pinned column.
+                  const stickyFirst = ci === 0 && stickyFirstColumn;
+                  const cellClass = stickyFirst
+                    ? `px-3 py-1.5 text-sm text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
+                    : c.numeric
+                      ? tdNum
+                      : td;
+                  const cellStyle: CSSProperties | undefined = stickyFirst
+                    ? { left: firstColLeft, minWidth: 150, maxWidth: 240 }
+                    : undefined;
                   return (
-                    <td key={c.key} className={c.numeric ? tdNum : td}>
+                    <td key={c.key} className={cellClass} style={cellStyle}>
                       {linked ? (
                         <Link href={href} className="text-fcr-red hover:underline font-medium">
                           {text}

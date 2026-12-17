@@ -4,6 +4,11 @@ import { renderCell, dateInputValue, cellTd as td, cellTdNum as tdNum, defaultFo
 import { sortQuery } from "./sort-href.js";
 import { EditableCell } from "./editable-cell.js";
 const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel border-b border-fcr-line whitespace-nowrap";
+// Width (px) of the frozen leading rowAction cell, so the first DATA column's sticky offset lines up exactly
+// behind it. Only used when stickyFirstColumn + rowAction are both on.
+const STICKY_LEAD_W = 52;
+// Base classes for a frozen (sticky-left) cell: opaque background so scrolled content can't show through.
+const STICKY_CELL = "sticky z-10 bg-white";
 /** Header cell: a link that sorts by this column. Clicking the already-active column flips direction;
  *  a new column starts ascending. Carries aria-sort for assistive tech. The sort href preserves `status`
  *  (the dropdown selection) AND every entry in `baseParams` — the consumer's other querystring params
@@ -11,14 +16,16 @@ const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-f
  *  `baseParams` is set first, then `status`/`sort`/`dir` win on any key collision. Empty/undefined values
  *  are skipped. A consumer whose page state is entirely in the path (e.g. `/list/[object]/[view]`) passes
  *  nothing and gets the prior behavior. */
-export function SortableHeader({ col, sort, status, baseParams }) {
+export function SortableHeader({ col, sort, status, baseParams, className, style }) {
     const active = sort.field === col.key;
     const nextDir = active && sort.dir === "asc" ? "desc" : "asc";
     const ariaSort = active ? (sort.dir === "asc" ? "ascending" : "descending") : "none";
     const caret = active ? (sort.dir === "asc" ? "▲" : "▼") : "";
-    return (_jsx("th", { className: thBase, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left" }, children: _jsxs(Link, { href: `?${sortQuery(col.key, nextDir, status, baseParams)}`, className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, scroll: false, children: [col.label, _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
+    return (_jsx("th", { className: `${thBase}${className ? ` ${className}` : ""}`, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left", ...style }, children: _jsxs(Link, { href: `?${sortQuery(col.key, nextDir, status, baseParams)}`, className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, scroll: false, children: [col.label, _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
 }
-export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, }) {
+export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, stickyFirstColumn = false, }) {
+    // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
+    const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
     if (result.rows.length === 0) {
         return _jsx("p", { className: "py-10 text-center text-sm text-fcr-steel", children: "No records match this view." });
     }
@@ -26,7 +33,7 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
     // frozen-editable-cell bug. Collect keys as we render and warn (never in prod) if editable.rowId
     // isn't unique across the result set.
     const seenRowKeys = process.env.NODE_ENV !== "production" && (editable || rowAction) ? new Set() : null;
-    return (_jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsxs("tr", { children: [rowAction && (_jsx("th", { className: thBase, scope: "col", children: _jsx("span", { className: "sr-only", children: rowAction.headerLabel ?? "Actions" }) })), result.columns.map((c) => (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams }, c.key)))] }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
+    return (_jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsxs("tr", { children: [rowAction && (_jsx("th", { className: `${thBase}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, scope: "col", style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: _jsx("span", { className: "sr-only", children: rowAction.headerLabel ?? "Actions" }) })), result.columns.map((c, ci) => (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams, className: ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined, style: ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined }, c.key)))] }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
                         const href = result.hrefs[i];
                         // STABLE row id — computed ONCE per row and used for BOTH the <tr> key and the editable cell's
                         // commit target, so React's row identity and the cell's write target can never diverge.
@@ -48,7 +55,7 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
                             }
                             seenRowKeys.add(rowKey);
                         }
-                        return (_jsxs("tr", { className: "hover:bg-fcr-paper/60", children: [rowAction && (_jsx("td", { className: td, children: actionId ? rowAction.render(actionId, row) : null })), result.columns.map((c, ci) => {
+                        return (_jsxs("tr", { className: "hover:bg-fcr-paper/60", children: [rowAction && (_jsx("td", { className: `${td}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: actionId ? rowAction.render(actionId, row) : null })), result.columns.map((c, ci) => {
                                     const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
                                     const linked = ci === 0 && href && text !== "—";
                                     // The first (record-link) column stays navigable; every other column may be editable.
@@ -62,7 +69,19 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
                                         const initialRaw = c.type === "date" ? dateInputValue(v ?? null) : v == null ? "" : String(v);
                                         return (_jsx(EditableCell, { rowId: rid, col: c, spec: spec, initialRaw: initialRaw, onCommit: editable.onCommit, dateFormat: dateFormat }, c.key));
                                     }
-                                    return (_jsx("td", { className: c.numeric ? tdNum : td, children: linked ? (_jsx(Link, { href: href, className: "text-fcr-red hover:underline font-medium", children: text })) : (text) }, c.key));
+                                    // The frozen first column: override nowrap so a long name wraps (with a bounded width so
+                                    // the wrap actually engages), stick it left behind any rowAction cell, and give it an
+                                    // opaque bg + right border to read as a pinned column.
+                                    const stickyFirst = ci === 0 && stickyFirstColumn;
+                                    const cellClass = stickyFirst
+                                        ? `px-3 py-1.5 text-sm text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
+                                        : c.numeric
+                                            ? tdNum
+                                            : td;
+                                    const cellStyle = stickyFirst
+                                        ? { left: firstColLeft, minWidth: 150, maxWidth: 240 }
+                                        : undefined;
+                                    return (_jsx("td", { className: cellClass, style: cellStyle, children: linked ? (_jsx(Link, { href: href, className: "text-fcr-red hover:underline font-medium", children: text })) : (text) }, c.key));
                                 })] }, rowKey));
                     }) })] }) }));
 }
