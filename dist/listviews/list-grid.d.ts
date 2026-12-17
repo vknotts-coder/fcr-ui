@@ -48,7 +48,7 @@ export declare function SortableHeader({ col, sort, status, baseParams, classNam
     className?: string;
     style?: CSSProperties;
 }): import("react").JSX.Element;
-export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, }: {
+export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, topScrollbar, }: {
     result: TabularResult;
     sort: ReportSort;
     status?: string | null;
@@ -68,5 +68,8 @@ export default function ListGrid({ result, sort, status, baseParams, fmt, dateFo
      *  column plus the leading rowAction cell when present. Off by default, so other consumers' tables are
      *  unchanged. Sticky cells get an opaque background, so they don't pick up the row-hover tint. */
     stickyFirstColumn?: boolean;
+    /** Opt-in: also expose the horizontal scrollbar at the TOP of the table (a synced strip above it), not only
+     *  at the bottom. Off by default. Composes with stickyFirstColumn. See TableScroll. */
+    topScrollbar?: boolean;
 }): import("react").JSX.Element;
 //# sourceMappingURL=list-grid.d.ts.map

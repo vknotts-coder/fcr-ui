@@ -11,6 +11,7 @@ import type { ReportSort } from "@fcr/core/reports/definition";
 import { renderCell, dateInputValue, cellTd as td, cellTdNum as tdNum, defaultFormatters, type CellFormatters, type DateStyle } from "../cells.js";
 import { sortQuery } from "./sort-href.js";
 import { EditableCell, type EditInput, type EditCommit } from "./editable-cell.js";
+import { TableScroll } from "./table-scroll.js";
 
 export type { EditInput, EditCommit } from "./editable-cell.js";
 
@@ -89,6 +90,7 @@ export default function ListGrid({
   editable,
   rowAction,
   stickyFirstColumn = false,
+  topScrollbar = false,
 }: {
   result: TabularResult;
   sort: ReportSort;
@@ -109,6 +111,9 @@ export default function ListGrid({
    *  column plus the leading rowAction cell when present. Off by default, so other consumers' tables are
    *  unchanged. Sticky cells get an opaque background, so they don't pick up the row-hover tint. */
   stickyFirstColumn?: boolean;
+  /** Opt-in: also expose the horizontal scrollbar at the TOP of the table (a synced strip above it), not only
+   *  at the bottom. Off by default. Composes with stickyFirstColumn. See TableScroll. */
+  topScrollbar?: boolean;
 }) {
   // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
   const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
@@ -119,8 +124,7 @@ export default function ListGrid({
   // frozen-editable-cell bug. Collect keys as we render and warn (never in prod) if editable.rowId
   // isn't unique across the result set.
   const seenRowKeys = process.env.NODE_ENV !== "production" && (editable || rowAction) ? new Set<string>() : null;
-  return (
-    <div className="overflow-x-auto">
+  const table = (
       <table className="min-w-full border-collapse">
         <thead>
           <tr>
@@ -234,6 +238,9 @@ export default function ListGrid({
           })}
         </tbody>
       </table>
-    </div>
   );
+  // topScrollbar wraps the table in a scroll container that also exposes a synced top bar; otherwise the
+  // table sits in a plain horizontally-scrolling div (prior behavior). Either way the body container is the
+  // sticky-column scroll port.
+  return topScrollbar ? <TableScroll>{table}</TableScroll> : <div className="overflow-x-auto">{table}</div>;
 }
