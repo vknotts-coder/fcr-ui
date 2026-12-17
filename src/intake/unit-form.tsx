@@ -147,8 +147,16 @@ export default function UnitForm({
                 <span className="text-fcr-steel">· matched on {d.matchedOn}</span>
                 {/* href derived from the serializable DuplicateHit — the fleet's /records/<type>/<id>
                     convention. Built here (not injected as a fn prop) so nothing non-serializable
-                    crosses the Server→Client boundary. */}
-                <a href={`/records/${d.unitType}/${d.id}`} className="text-fcr-red underline ml-1">Open</a>
+                    crosses the Server→Client boundary. #628: a soft-deleted match's detail page 404s,
+                    so point at the restore list instead of "Open". */}
+                {d.deleted ? (
+                  <>
+                    <span className="text-fcr-steel">· deleted</span>
+                    <a href="/records/deleted" className="text-fcr-red underline ml-1">Restore it instead</a>
+                  </>
+                ) : (
+                  <a href={`/records/${d.unitType}/${d.id}`} className="text-fcr-red underline ml-1">Open</a>
+                )}
               </li>
             ))}
           </ul>

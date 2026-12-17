@@ -218,7 +218,16 @@ export default function MultiIntakeForm({
                         <li key={`${h.unitType}:${h.id}`} className="flex items-center gap-2">
                           <span className="font-medium">{h.sfName ?? "(no unit #)"}</span>
                           <span className="text-fcr-steel">· {h.matchedOn}</span>
-                          <a href={`/records/${h.unitType}/${h.id}`} className="text-fcr-red underline ml-1">Open</a>
+                          {/* #628 — a soft-deleted match: its detail page 404s, so point at the restore list,
+                              not "Open". Re-creating would duplicate a record that still exists. */}
+                          {h.deleted ? (
+                            <>
+                              <span className="text-fcr-steel">· deleted</span>
+                              <a href="/records/deleted" className="text-fcr-red underline ml-1">Restore it instead</a>
+                            </>
+                          ) : (
+                            <a href={`/records/${h.unitType}/${h.id}`} className="text-fcr-red underline ml-1">Open</a>
+                          )}
                         </li>
                       ))}
                     </ul>
