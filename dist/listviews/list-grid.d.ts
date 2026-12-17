@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
 import { type CellFormatters, type DateStyle } from "../cells.js";
@@ -19,6 +20,19 @@ export type EditableConfig = {
      *  that is never editable (its key then falls back to href, then index). */
     rowId: (row: Record<string, CellValue>, href: string | null) => string | null;
 };
+/** Opt-in per-row action slot. When provided, the grid renders ONE extra LEADING cell per row, containing
+ *  whatever `render(id, row)` returns (e.g. a follow/star toggle) for a row whose `rowId` resolves to a
+ *  non-null id; a row with a null id gets an empty lead cell so columns stay aligned. The grid stays
+ *  generic — it knows nothing about what the cell does. `rowId` carries the SAME stable-unique contract as
+ *  EditableConfig.rowId: it is used as the <tr> key when provided, so a STATEFUL rendered control (a client
+ *  toggle holding useState) can't be reused by slot on a re-sort and show the wrong row's state — the same
+ *  freeze-on-sort bug class the editable keying fixes. Omit the prop for no lead column. */
+export type RowAction = {
+    rowId: (row: Record<string, CellValue>, href: string | null) => string | null;
+    render: (id: string, row: Record<string, CellValue>) => ReactNode;
+    /** Visually-hidden header label for the lead column (accessibility). Default: "Actions". */
+    headerLabel?: string;
+};
 /** Header cell: a link that sorts by this column. Clicking the already-active column flips direction;
  *  a new column starts ascending. Carries aria-sort for assistive tech. The sort href preserves `status`
  *  (the dropdown selection) AND every entry in `baseParams` — the consumer's other querystring params
@@ -32,7 +46,7 @@ export declare function SortableHeader({ col, sort, status, baseParams }: {
     status?: string | null;
     baseParams?: Record<string, string | undefined>;
 }): import("react").JSX.Element;
-export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, }: {
+export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, }: {
     result: TabularResult;
     sort: ReportSort;
     status?: string | null;
@@ -45,5 +59,7 @@ export default function ListGrid({ result, sort, status, baseParams, fmt, dateFo
     dateFormat?: DateStyle;
     /** Opt-in inline editing. Omit for the default read-only grid. See EditableConfig. */
     editable?: EditableConfig;
+    /** Opt-in per-row action slot (a leading cell). Omit for no lead column. See RowAction. */
+    rowAction?: RowAction;
 }): import("react").JSX.Element;
 //# sourceMappingURL=list-grid.d.ts.map
