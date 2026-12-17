@@ -56,7 +56,7 @@
     "clean": "rm -rf dist"
   },
   "devDependencies": {
-    "@fcr/core": "https://github.com/vknotts-coder/fcr-shared/archive/edf3dd8720e3904dab6b539f04120bbe428389ca.tar.gz",
+    "@fcr/core": "https://github.com/vknotts-coder/fcr-shared/archive/7ae08e0287f307bc6a3d496d77903c56b8e6f24b.tar.gz",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
