@@ -9,7 +9,8 @@ import Link from "next/link";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
 import { renderCell, dateInputValue, defaultFormatters, type CellFormatters, type DateStyle } from "../cells.js";
-import { sortQuery } from "./sort-href.js";
+import { sortQuery, multiSortQuery, plainClickSort, shiftClickSort, MAX_SORT_KEYS, type SortKey } from "./sort-href.js";
+import { SortLink } from "./sort-link.js";
 import { EditableCell, type EditInput, type EditCommit } from "./editable-cell.js";
 import { TableScroll } from "./table-scroll.js";
 
@@ -80,9 +81,70 @@ export function SortableHeader({ col, sort, status, baseParams, className, style
   );
 }
 
+/** Header cell for MULTI-column sort (opt-in via ListGrid's `sorts` prop). Plain click sorts by just this
+ *  column; SHIFT-click adds/cycles it in the sort stack (asc → desc → removed) via the client `SortLink`.
+ *  An active column shows its direction caret and — when more than one key is active — a small priority
+ *  index (1, 2, …) so the user can read "customer, then status". Both hrefs are computed server-side from
+ *  the pure sort-href helpers, so the client component stays dumb. `maxSorts` caps the stack. */
+export function MultiSortableHeader({
+  col,
+  sorts,
+  status,
+  baseParams,
+  maxSorts = MAX_SORT_KEYS,
+  className,
+  style,
+}: {
+  col: ReportColumn;
+  sorts: SortKey[];
+  status?: string | null;
+  baseParams?: Record<string, string | undefined>;
+  maxSorts?: number;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const idx = sorts.findIndex((s) => s.field === col.key);
+  const cur = idx === -1 ? undefined : sorts[idx];
+  const active = !!cur;
+  const dir = cur ? cur.dir : null;
+  const dirWord = dir === "asc" ? "ascending" : "descending";
+  // ARIA expects at most one column per table to carry aria-sort. In a multi-key sort only the PRIMARY key
+  // (idx 0) gets aria-sort; the rest convey their role through an sr-only "sorted … , priority N" label, so
+  // assistive tech can tell the order (the visible priority badge is aria-hidden).
+  const primary = idx === 0;
+  const ariaSort = primary ? dirWord : "none";
+  const caret = active ? (dir === "asc" ? "▲" : "▼") : "";
+  // Priority badge only when the sort actually has >1 key — a single active key needs no "1".
+  const priority = active && sorts.length > 1 ? idx + 1 : null;
+  const plainHref = `?${multiSortQuery(plainClickSort(sorts, col.key), status, baseParams)}`;
+  const shiftHref = `?${multiSortQuery(shiftClickSort(sorts, col.key, maxSorts), status, baseParams)}`;
+  return (
+    <th className={`${thBase}${className ? ` ${className}` : ""}`} scope="col" aria-sort={ariaSort} style={{ textAlign: col.numeric ? "right" : "left", ...style }}>
+      <SortLink
+        plainHref={plainHref}
+        shiftHref={shiftHref}
+        title="Click to sort by this column · Shift-click to add it to the sort"
+        className={`inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`}
+      >
+        {col.label}
+        {priority != null && (
+          <span aria-hidden className="inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-sm bg-fcr-red/10 px-0.5 text-[9px] font-bold text-fcr-red">
+            {priority}
+          </span>
+        )}
+        {/* sr-only sort role for the non-primary keys (the primary conveys it via aria-sort on the <th>). */}
+        {active && !primary && <span className="sr-only">sorted {dirWord}, sort priority {idx + 1}</span>}
+        <span aria-hidden className="text-[8px]">{caret}</span>
+      </SortLink>
+    </th>
+  );
+}
+
 export default function ListGrid({
   result,
   sort,
+  sorts,
+  maxSorts = MAX_SORT_KEYS,
   status,
   baseParams,
   fmt = defaultFormatters,
@@ -95,6 +157,12 @@ export default function ListGrid({
 }: {
   result: TabularResult;
   sort: ReportSort;
+  /** Opt-in MULTI-column sort: the active ordered sort list (highest-priority first). When provided and
+   *  non-empty, headers switch to shift-click multi-sort (MultiSortableHeader) and `sort` is ignored for
+   *  the header UI. Omit it for the default single-column behavior — existing consumers are untouched. */
+  sorts?: SortKey[];
+  /** Cap on the multi-sort stack (should match the @fcr/core MAX_SORTS the server enforces). */
+  maxSorts?: number;
   status?: string | null;
   /** Extra querystring params to preserve on every column-sort link (a selected view, account/team filter,
    *  search term). See SortableHeader. Omit when all page state lives in the route path. */
@@ -120,6 +188,9 @@ export default function ListGrid({
    *  the prior output, so every existing consumer is untouched. */
   density?: "comfortable" | "compact";
 }) {
+  // Opt-in multi-column sort: on only when a non-empty `sorts` list is passed. Single consumers (no `sorts`)
+  // keep the exact prior single-column header + URL behavior.
+  const multi = !!(sorts && sorts.length);
   // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
   const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
   // Body-cell density. "comfortable" reproduces the prior cellTd/cellTdNum exactly; "compact" tightens the
@@ -147,17 +218,34 @@ export default function ListGrid({
                 <span className="sr-only">{rowAction.headerLabel ?? "Actions"}</span>
               </th>
             )}
-            {result.columns.map((c, ci) => (
-              <SortableHeader
-                key={c.key}
-                col={c}
-                sort={sort}
-                status={status}
-                baseParams={baseParams}
-                className={ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined}
-                style={ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined}
-              />
-            ))}
+            {result.columns.map((c, ci) => {
+              const headerClass = ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined;
+              const headerStyle = ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined;
+              // Multi-sort mode (opt-in): render the shift-click header when a non-empty `sorts` is given;
+              // otherwise the unchanged single-column header.
+              return multi ? (
+                <MultiSortableHeader
+                  key={c.key}
+                  col={c}
+                  sorts={sorts!}
+                  maxSorts={maxSorts}
+                  status={status}
+                  baseParams={baseParams}
+                  className={headerClass}
+                  style={headerStyle}
+                />
+              ) : (
+                <SortableHeader
+                  key={c.key}
+                  col={c}
+                  sort={sort}
+                  status={status}
+                  baseParams={baseParams}
+                  className={headerClass}
+                  style={headerStyle}
+                />
+              );
+            })}
           </tr>
         </thead>
         <tbody>
