@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, CSSProperties } from "react";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
 import { type CellFormatters, type DateStyle } from "../cells.js";
@@ -40,13 +40,15 @@ export type RowAction = {
  *  `baseParams` is set first, then `status`/`sort`/`dir` win on any key collision. Empty/undefined values
  *  are skipped. A consumer whose page state is entirely in the path (e.g. `/list/[object]/[view]`) passes
  *  nothing and gets the prior behavior. */
-export declare function SortableHeader({ col, sort, status, baseParams }: {
+export declare function SortableHeader({ col, sort, status, baseParams, className, style }: {
     col: ReportColumn;
     sort: ReportSort;
     status?: string | null;
     baseParams?: Record<string, string | undefined>;
+    className?: string;
+    style?: CSSProperties;
 }): import("react").JSX.Element;
-export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, }: {
+export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, }: {
     result: TabularResult;
     sort: ReportSort;
     status?: string | null;
@@ -61,5 +63,10 @@ export default function ListGrid({ result, sort, status, baseParams, fmt, dateFo
     editable?: EditableConfig;
     /** Opt-in per-row action slot (a leading cell). Omit for no lead column. See RowAction. */
     rowAction?: RowAction;
+    /** Opt-in: freeze the first column as the table scrolls horizontally, and let that column's text wrap
+     *  (so a long record name stacks instead of forcing the table wide). The frozen zone is the first DATA
+     *  column plus the leading rowAction cell when present. Off by default, so other consumers' tables are
+     *  unchanged. Sticky cells get an opaque background, so they don't pick up the row-hover tint. */
+    stickyFirstColumn?: boolean;
 }): import("react").JSX.Element;
 //# sourceMappingURL=list-grid.d.ts.map
