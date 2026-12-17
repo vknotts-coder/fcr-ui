@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+// Makes a wide list table's horizontal scrollbar reachable at the TOP as well as the bottom. A thin top strip
+// mirrors the table's scroll width and two-way-syncs scrollLeft with the real scroll container below it, so you
+// can drag either bar. SSR / no-JS safe: the table still scrolls via its own (bottom) bar; the top strip is
+// progressive enhancement — zero width until measured, hidden until the table actually overflows. Composes with
+// a sticky first column: the body container is the scroll port and NO CSS transform is used, so `position:
+// sticky` on the frozen column keeps working (the rotateX top-scroll trick would have broken it).
+export function TableScroll({ children }: { children: ReactNode }) {
+  const topRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const lock = useRef(false);
+  const [width, setWidth] = useState(0);
+  const [overflow, setOverflow] = useState(false);
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const measure = () => {
+      setWidth(body.scrollWidth);
+      setOverflow(body.scrollWidth - body.clientWidth > 1);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(body);
+    const table = body.firstElementChild;
+    if (table) ro.observe(table);
+    return () => ro.disconnect();
+  }, []);
+
+  // Mirror scrollLeft between the two containers; a one-frame lock stops the echoed onScroll from looping.
+  function mirror(from: HTMLDivElement | null, to: HTMLDivElement | null) {
+    if (lock.current || !from || !to) return;
+    lock.current = true;
+    to.scrollLeft = from.scrollLeft;
+    requestAnimationFrame(() => {
+      lock.current = false;
+    });
+  }
+
+  return (
+    <div>
+      <style>{TOPBAR_CSS}</style>
+      <div
+        ref={topRef}
+        aria-hidden
+        onScroll={() => mirror(topRef.current, bodyRef.current)}
+        className={`fcr-topscroll overflow-x-auto overflow-y-hidden ${overflow ? "" : "hidden"}`}
+      >
+        <div style={{ width, height: 1 }} />
+      </div>
+      <div ref={bodyRef} onScroll={() => mirror(bodyRef.current, topRef.current)} className="overflow-x-auto">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+// Force a persistent, grabbable horizontal bar on the top strip — macOS overlay scrollbars would otherwise hide
+// a ~1px-tall strip until hover. Scoped to .fcr-topscroll so it never restyles the page's other scrollbars.
+const TOPBAR_CSS = `
+.fcr-topscroll{scrollbar-width:thin;scrollbar-color:rgba(31,41,55,.4) transparent}
+.fcr-topscroll::-webkit-scrollbar{height:11px;-webkit-appearance:none}
+.fcr-topscroll::-webkit-scrollbar-thumb{background:rgba(31,41,55,.4);border-radius:6px}
+.fcr-topscroll::-webkit-scrollbar-thumb:hover{background:rgba(31,41,55,.6)}
+`;
