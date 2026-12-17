@@ -8,7 +8,7 @@ import type { ReactNode, CSSProperties } from "react";
 import Link from "next/link";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
-import { renderCell, dateInputValue, cellTd as td, cellTdNum as tdNum, defaultFormatters, type CellFormatters, type DateStyle } from "../cells.js";
+import { renderCell, dateInputValue, defaultFormatters, type CellFormatters, type DateStyle } from "../cells.js";
 import { sortQuery } from "./sort-href.js";
 import { EditableCell, type EditInput, type EditCommit } from "./editable-cell.js";
 import { TableScroll } from "./table-scroll.js";
@@ -91,6 +91,7 @@ export default function ListGrid({
   rowAction,
   stickyFirstColumn = false,
   topScrollbar = false,
+  density = "comfortable",
 }: {
   result: TabularResult;
   sort: ReportSort;
@@ -114,9 +115,18 @@ export default function ListGrid({
   /** Opt-in: also expose the horizontal scrollbar at the TOP of the table (a synced strip above it), not only
    *  at the bottom. Off by default. Composes with stickyFirstColumn. See TableScroll. */
   topScrollbar?: boolean;
+  /** Row density. "comfortable" (default) is the standard row height; "compact" tightens body-row padding +
+   *  text so more rows fit on screen without scrolling. The header row is unchanged. Default is identical to
+   *  the prior output, so every existing consumer is untouched. */
+  density?: "comfortable" | "compact";
 }) {
   // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
   const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
+  // Body-cell density. "comfortable" reproduces the prior cellTd/cellTdNum exactly; "compact" tightens the
+  // vertical padding + text so more rows fit without scrolling. Header stays comfortable (one row, no gain).
+  const pad = density === "compact" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm";
+  const bodyTd = `${pad} text-fcr-ink border-b border-fcr-line/60 whitespace-nowrap`;
+  const bodyTdNum = `${pad} text-fcr-ink text-right tabular-nums border-b border-fcr-line/60 whitespace-nowrap`;
   if (result.rows.length === 0) {
     return <p className="py-10 text-center text-sm text-fcr-steel">No records match this view.</p>;
   }
@@ -179,7 +189,7 @@ export default function ListGrid({
               <tr key={rowKey} className="hover:bg-fcr-paper/60">
                 {rowAction && (
                   <td
-                    className={`${td}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`}
+                    className={`${bodyTd}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`}
                     style={stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined}
                   >
                     {actionId ? rowAction.render(actionId, row) : null}
@@ -214,10 +224,10 @@ export default function ListGrid({
                   // opaque bg + right border to read as a pinned column.
                   const stickyFirst = ci === 0 && stickyFirstColumn;
                   const cellClass = stickyFirst
-                    ? `px-3 py-1.5 text-sm text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
+                    ? `${pad} text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
                     : c.numeric
-                      ? tdNum
-                      : td;
+                      ? bodyTdNum
+                      : bodyTd;
                   const cellStyle: CSSProperties | undefined = stickyFirst
                     ? { left: firstColLeft, minWidth: 150, maxWidth: 240 }
                     : undefined;

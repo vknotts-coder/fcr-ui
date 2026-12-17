@@ -1,6 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import Link from "next/link";
-import { renderCell, dateInputValue, cellTd as td, cellTdNum as tdNum, defaultFormatters } from "../cells.js";
+import { renderCell, dateInputValue, defaultFormatters } from "../cells.js";
 import { sortQuery } from "./sort-href.js";
 import { EditableCell } from "./editable-cell.js";
 import { TableScroll } from "./table-scroll.js";
@@ -24,9 +24,14 @@ export function SortableHeader({ col, sort, status, baseParams, className, style
     const caret = active ? (sort.dir === "asc" ? "▲" : "▼") : "";
     return (_jsx("th", { className: `${thBase}${className ? ` ${className}` : ""}`, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left", ...style }, children: _jsxs(Link, { href: `?${sortQuery(col.key, nextDir, status, baseParams)}`, className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, scroll: false, children: [col.label, _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
 }
-export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, stickyFirstColumn = false, topScrollbar = false, }) {
+export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, stickyFirstColumn = false, topScrollbar = false, density = "comfortable", }) {
     // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
     const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
+    // Body-cell density. "comfortable" reproduces the prior cellTd/cellTdNum exactly; "compact" tightens the
+    // vertical padding + text so more rows fit without scrolling. Header stays comfortable (one row, no gain).
+    const pad = density === "compact" ? "px-2 py-1 text-xs" : "px-3 py-1.5 text-sm";
+    const bodyTd = `${pad} text-fcr-ink border-b border-fcr-line/60 whitespace-nowrap`;
+    const bodyTdNum = `${pad} text-fcr-ink text-right tabular-nums border-b border-fcr-line/60 whitespace-nowrap`;
     if (result.rows.length === 0) {
         return _jsx("p", { className: "py-10 text-center text-sm text-fcr-steel", children: "No records match this view." });
     }
@@ -56,7 +61,7 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
                         }
                         seenRowKeys.add(rowKey);
                     }
-                    return (_jsxs("tr", { className: "hover:bg-fcr-paper/60", children: [rowAction && (_jsx("td", { className: `${td}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: actionId ? rowAction.render(actionId, row) : null })), result.columns.map((c, ci) => {
+                    return (_jsxs("tr", { className: "hover:bg-fcr-paper/60", children: [rowAction && (_jsx("td", { className: `${bodyTd}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: actionId ? rowAction.render(actionId, row) : null })), result.columns.map((c, ci) => {
                                 const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
                                 const linked = ci === 0 && href && text !== "—";
                                 // The first (record-link) column stays navigable; every other column may be editable.
@@ -75,10 +80,10 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
                                 // opaque bg + right border to read as a pinned column.
                                 const stickyFirst = ci === 0 && stickyFirstColumn;
                                 const cellClass = stickyFirst
-                                    ? `px-3 py-1.5 text-sm text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
+                                    ? `${pad} text-fcr-ink border-b border-fcr-line/60 whitespace-normal break-words ${STICKY_CELL} border-r border-fcr-line`
                                     : c.numeric
-                                        ? tdNum
-                                        : td;
+                                        ? bodyTdNum
+                                        : bodyTd;
                                 const cellStyle = stickyFirst
                                     ? { left: firstColLeft, minWidth: 150, maxWidth: 240 }
                                     : undefined;
