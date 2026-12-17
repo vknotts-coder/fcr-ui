@@ -2,6 +2,7 @@ import type { ReactNode, CSSProperties } from "react";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
 import { type CellFormatters, type DateStyle } from "../cells.js";
+import { type SortKey } from "./sort-href.js";
 import { type EditInput, type EditCommit } from "./editable-cell.js";
 export type { EditInput, EditCommit } from "./editable-cell.js";
 /** Opt-in inline editing for a list grid. When provided, a cell whose column `specFor` returns a non-null
@@ -48,9 +49,29 @@ export declare function SortableHeader({ col, sort, status, baseParams, classNam
     className?: string;
     style?: CSSProperties;
 }): import("react").JSX.Element;
-export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, topScrollbar, density, }: {
+/** Header cell for MULTI-column sort (opt-in via ListGrid's `sorts` prop). Plain click sorts by just this
+ *  column; SHIFT-click adds/cycles it in the sort stack (asc → desc → removed) via the client `SortLink`.
+ *  An active column shows its direction caret and — when more than one key is active — a small priority
+ *  index (1, 2, …) so the user can read "customer, then status". Both hrefs are computed server-side from
+ *  the pure sort-href helpers, so the client component stays dumb. `maxSorts` caps the stack. */
+export declare function MultiSortableHeader({ col, sorts, status, baseParams, maxSorts, className, style, }: {
+    col: ReportColumn;
+    sorts: SortKey[];
+    status?: string | null;
+    baseParams?: Record<string, string | undefined>;
+    maxSorts?: number;
+    className?: string;
+    style?: CSSProperties;
+}): import("react").JSX.Element;
+export default function ListGrid({ result, sort, sorts, maxSorts, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, topScrollbar, density, }: {
     result: TabularResult;
     sort: ReportSort;
+    /** Opt-in MULTI-column sort: the active ordered sort list (highest-priority first). When provided and
+     *  non-empty, headers switch to shift-click multi-sort (MultiSortableHeader) and `sort` is ignored for
+     *  the header UI. Omit it for the default single-column behavior — existing consumers are untouched. */
+    sorts?: SortKey[];
+    /** Cap on the multi-sort stack (should match the @fcr/core MAX_SORTS the server enforces). */
+    maxSorts?: number;
     status?: string | null;
     /** Extra querystring params to preserve on every column-sort link (a selected view, account/team filter,
      *  search term). See SortableHeader. Omit when all page state lives in the route path. */

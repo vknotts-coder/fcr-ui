@@ -1,7 +1,8 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import Link from "next/link";
 import { renderCell, dateInputValue, defaultFormatters } from "../cells.js";
-import { sortQuery } from "./sort-href.js";
+import { sortQuery, multiSortQuery, plainClickSort, shiftClickSort, MAX_SORT_KEYS } from "./sort-href.js";
+import { SortLink } from "./sort-link.js";
 import { EditableCell } from "./editable-cell.js";
 import { TableScroll } from "./table-scroll.js";
 const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel border-b border-fcr-line whitespace-nowrap";
@@ -24,7 +25,33 @@ export function SortableHeader({ col, sort, status, baseParams, className, style
     const caret = active ? (sort.dir === "asc" ? "▲" : "▼") : "";
     return (_jsx("th", { className: `${thBase}${className ? ` ${className}` : ""}`, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left", ...style }, children: _jsxs(Link, { href: `?${sortQuery(col.key, nextDir, status, baseParams)}`, className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, scroll: false, children: [col.label, _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
 }
-export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, stickyFirstColumn = false, topScrollbar = false, density = "comfortable", }) {
+/** Header cell for MULTI-column sort (opt-in via ListGrid's `sorts` prop). Plain click sorts by just this
+ *  column; SHIFT-click adds/cycles it in the sort stack (asc → desc → removed) via the client `SortLink`.
+ *  An active column shows its direction caret and — when more than one key is active — a small priority
+ *  index (1, 2, …) so the user can read "customer, then status". Both hrefs are computed server-side from
+ *  the pure sort-href helpers, so the client component stays dumb. `maxSorts` caps the stack. */
+export function MultiSortableHeader({ col, sorts, status, baseParams, maxSorts = MAX_SORT_KEYS, className, style, }) {
+    const idx = sorts.findIndex((s) => s.field === col.key);
+    const cur = idx === -1 ? undefined : sorts[idx];
+    const active = !!cur;
+    const dir = cur ? cur.dir : null;
+    const dirWord = dir === "asc" ? "ascending" : "descending";
+    // ARIA expects at most one column per table to carry aria-sort. In a multi-key sort only the PRIMARY key
+    // (idx 0) gets aria-sort; the rest convey their role through an sr-only "sorted … , priority N" label, so
+    // assistive tech can tell the order (the visible priority badge is aria-hidden).
+    const primary = idx === 0;
+    const ariaSort = primary ? dirWord : "none";
+    const caret = active ? (dir === "asc" ? "▲" : "▼") : "";
+    // Priority badge only when the sort actually has >1 key — a single active key needs no "1".
+    const priority = active && sorts.length > 1 ? idx + 1 : null;
+    const plainHref = `?${multiSortQuery(plainClickSort(sorts, col.key), status, baseParams)}`;
+    const shiftHref = `?${multiSortQuery(shiftClickSort(sorts, col.key, maxSorts), status, baseParams)}`;
+    return (_jsx("th", { className: `${thBase}${className ? ` ${className}` : ""}`, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left", ...style }, children: _jsxs(SortLink, { plainHref: plainHref, shiftHref: shiftHref, title: "Click to sort by this column \u00B7 Shift-click to add it to the sort", className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, children: [col.label, priority != null && (_jsx("span", { "aria-hidden": true, className: "inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-sm bg-fcr-red/10 px-0.5 text-[9px] font-bold text-fcr-red", children: priority })), active && !primary && _jsxs("span", { className: "sr-only", children: ["sorted ", dirWord, ", sort priority ", idx + 1] }), _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
+}
+export default function ListGrid({ result, sort, sorts, maxSorts = MAX_SORT_KEYS, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, stickyFirstColumn = false, topScrollbar = false, density = "comfortable", }) {
+    // Opt-in multi-column sort: on only when a non-empty `sorts` list is passed. Single consumers (no `sorts`)
+    // keep the exact prior single-column header + URL behavior.
+    const multi = !!(sorts && sorts.length);
     // Left offset (px) the first DATA column sticks at: behind the frozen rowAction lead cell when there is one.
     const firstColLeft = rowAction ? STICKY_LEAD_W : 0;
     // Body-cell density. "comfortable" reproduces the prior cellTd/cellTdNum exactly; "compact" tightens the
@@ -39,7 +66,13 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
     // frozen-editable-cell bug. Collect keys as we render and warn (never in prod) if editable.rowId
     // isn't unique across the result set.
     const seenRowKeys = process.env.NODE_ENV !== "production" && (editable || rowAction) ? new Set() : null;
-    const table = (_jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsxs("tr", { children: [rowAction && (_jsx("th", { className: `${thBase}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, scope: "col", style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: _jsx("span", { className: "sr-only", children: rowAction.headerLabel ?? "Actions" }) })), result.columns.map((c, ci) => (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams, className: ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined, style: ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined }, c.key)))] }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
+    const table = (_jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsxs("tr", { children: [rowAction && (_jsx("th", { className: `${thBase}${stickyFirstColumn ? ` ${STICKY_CELL} left-0` : ""}`, scope: "col", style: stickyFirstColumn ? { width: STICKY_LEAD_W, minWidth: STICKY_LEAD_W } : undefined, children: _jsx("span", { className: "sr-only", children: rowAction.headerLabel ?? "Actions" }) })), result.columns.map((c, ci) => {
+                            const headerClass = ci === 0 && stickyFirstColumn ? `${STICKY_CELL} border-r border-fcr-line` : undefined;
+                            const headerStyle = ci === 0 && stickyFirstColumn ? { left: firstColLeft } : undefined;
+                            // Multi-sort mode (opt-in): render the shift-click header when a non-empty `sorts` is given;
+                            // otherwise the unchanged single-column header.
+                            return multi ? (_jsx(MultiSortableHeader, { col: c, sorts: sorts, maxSorts: maxSorts, status: status, baseParams: baseParams, className: headerClass, style: headerStyle }, c.key)) : (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams, className: headerClass, style: headerStyle }, c.key));
+                        })] }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
                     const href = result.hrefs[i];
                     // STABLE row id — computed ONCE per row and used for BOTH the <tr> key and the editable cell's
                     // commit target, so React's row identity and the cell's write target can never diverge.
