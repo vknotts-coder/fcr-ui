@@ -1,9 +1,4 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-// Sortable table for the Salesforce-style List Views surface. SERVER component — sorting is driven by the
-// URL (?sort=<col>&dir=asc|desc): each column header is a <Link> that re-requests the page, which re-runs
-// the report with the new ORDER BY server-side. No client JS, no client re-sort — the row cap and RBAC
-// scope are always honored because every render is a fresh scoped query. Styling mirrors the report
-// builder's TabularGrid (report-results.tsx).
 import Link from "next/link";
 import { renderCell, dateInputValue, cellTd as td, cellTdNum as tdNum, defaultFormatters } from "../cells.js";
 import { sortQuery } from "./sort-href.js";
@@ -23,15 +18,15 @@ export function SortableHeader({ col, sort, status, baseParams }) {
     const caret = active ? (sort.dir === "asc" ? "▲" : "▼") : "";
     return (_jsx("th", { className: thBase, scope: "col", "aria-sort": ariaSort, style: { textAlign: col.numeric ? "right" : "left" }, children: _jsxs(Link, { href: `?${sortQuery(col.key, nextDir, status, baseParams)}`, className: `inline-flex items-center gap-1 hover:text-fcr-red ${active ? "text-fcr-red" : ""}`, scroll: false, children: [col.label, _jsx("span", { "aria-hidden": true, className: "text-[8px]", children: caret })] }) }));
 }
-export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, }) {
+export default function ListGrid({ result, sort, status, baseParams, fmt = defaultFormatters, dateFormat = "iso", editable, rowAction, }) {
     if (result.rows.length === 0) {
         return _jsx("p", { className: "py-10 text-center text-sm text-fcr-steel", children: "No records match this view." });
     }
     // Dev-only guard: a duplicate row key makes React reuse rows by slot and silently resurrects the
     // frozen-editable-cell bug. Collect keys as we render and warn (never in prod) if editable.rowId
     // isn't unique across the result set.
-    const seenRowKeys = process.env.NODE_ENV !== "production" && editable ? new Set() : null;
-    return (_jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsx("tr", { children: result.columns.map((c) => (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams }, c.key))) }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
+    const seenRowKeys = process.env.NODE_ENV !== "production" && (editable || rowAction) ? new Set() : null;
+    return (_jsx("div", { className: "overflow-x-auto", children: _jsxs("table", { className: "min-w-full border-collapse", children: [_jsx("thead", { children: _jsxs("tr", { children: [rowAction && (_jsx("th", { className: thBase, scope: "col", children: _jsx("span", { className: "sr-only", children: rowAction.headerLabel ?? "Actions" }) })), result.columns.map((c) => (_jsx(SortableHeader, { col: c, sort: sort, status: status, baseParams: baseParams }, c.key)))] }) }), _jsx("tbody", { children: result.rows.map((row, i) => {
                         const href = result.hrefs[i];
                         // STABLE row id — computed ONCE per row and used for BOTH the <tr> key and the editable cell's
                         // commit target, so React's row identity and the cell's write target can never diverge.
@@ -42,29 +37,32 @@ export default function ListGrid({ result, sort, status, baseParams, fmt = defau
                         // MOVE the row + its cells to the new position. Falls back to href, then index, for a row with
                         // no id (which is never editable — see EditableConfig.rowId).
                         const rid = editable?.rowId(row, href ?? null) ?? null;
-                        const rowKey = rid ?? href ?? `row-${i}`;
+                        // The per-row-action id is derived the same way; it keys the <tr> when there is no editable id,
+                        // so a stateful rendered control (a client follow toggle) can't be reused by slot on a re-sort.
+                        const actionId = rowAction?.rowId(row, href ?? null) ?? null;
+                        const rowKey = rid ?? actionId ?? href ?? `row-${i}`;
                         if (seenRowKeys) {
                             if (seenRowKeys.has(rowKey)) {
                                 // eslint-disable-next-line no-console
-                                console.warn(`[ListGrid] duplicate row key "${rowKey}" — editable cells can freeze on sort; editable.rowId must return a unique, stable id per row.`);
+                                console.warn(`[ListGrid] duplicate row key "${rowKey}" — editable cells / row actions can freeze on sort; rowId must return a unique, stable id per row.`);
                             }
                             seenRowKeys.add(rowKey);
                         }
-                        return (_jsx("tr", { className: "hover:bg-fcr-paper/60", children: result.columns.map((c, ci) => {
-                                const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
-                                const linked = ci === 0 && href && text !== "—";
-                                // The first (record-link) column stays navigable; every other column may be editable.
-                                const spec = !linked ? editable?.specFor(c) ?? null : null;
-                                // Reuse the row-level `rid` (one rowId() call per row) as the cell's commit target.
-                                if (spec && rid) {
-                                    const v = row[c.key];
-                                    // A date column binds a YYYY-MM-DD calendar string to its <input type="date">. A
-                                    // neon-hydrated Date String()'d here would be a locale toString ("Sat Sep 11 2026 …") —
-                                    // blank input + mangled resting display — so normalize date cells like the display path.
-                                    const initialRaw = c.type === "date" ? dateInputValue(v ?? null) : v == null ? "" : String(v);
-                                    return (_jsx(EditableCell, { rowId: rid, col: c, spec: spec, initialRaw: initialRaw, onCommit: editable.onCommit, dateFormat: dateFormat }, c.key));
-                                }
-                                return (_jsx("td", { className: c.numeric ? tdNum : td, children: linked ? (_jsx(Link, { href: href, className: "text-fcr-red hover:underline font-medium", children: text })) : (text) }, c.key));
-                            }) }, rowKey));
+                        return (_jsxs("tr", { className: "hover:bg-fcr-paper/60", children: [rowAction && (_jsx("td", { className: td, children: actionId ? rowAction.render(actionId, row) : null })), result.columns.map((c, ci) => {
+                                    const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
+                                    const linked = ci === 0 && href && text !== "—";
+                                    // The first (record-link) column stays navigable; every other column may be editable.
+                                    const spec = !linked ? editable?.specFor(c) ?? null : null;
+                                    // Reuse the row-level `rid` (one rowId() call per row) as the cell's commit target.
+                                    if (spec && rid) {
+                                        const v = row[c.key];
+                                        // A date column binds a YYYY-MM-DD calendar string to its <input type="date">. A
+                                        // neon-hydrated Date String()'d here would be a locale toString ("Sat Sep 11 2026 …") —
+                                        // blank input + mangled resting display — so normalize date cells like the display path.
+                                        const initialRaw = c.type === "date" ? dateInputValue(v ?? null) : v == null ? "" : String(v);
+                                        return (_jsx(EditableCell, { rowId: rid, col: c, spec: spec, initialRaw: initialRaw, onCommit: editable.onCommit, dateFormat: dateFormat }, c.key));
+                                    }
+                                    return (_jsx("td", { className: c.numeric ? tdNum : td, children: linked ? (_jsx(Link, { href: href, className: "text-fcr-red hover:underline font-medium", children: text })) : (text) }, c.key));
+                                })] }, rowKey));
                     }) })] }) }));
 }

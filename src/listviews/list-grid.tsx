@@ -4,6 +4,7 @@
 // scope are always honored because every render is a fresh scoped query. Styling mirrors the report
 // builder's TabularGrid (report-results.tsx).
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { CellValue, ReportColumn, TabularResult } from "@fcr/core/reports";
 import type { ReportSort } from "@fcr/core/reports/definition";
@@ -28,6 +29,20 @@ export type EditableConfig = {
    *  reintroduces the frozen-editable-cell bug this grid's stable keying fixes. Return null only for a row
    *  that is never editable (its key then falls back to href, then index). */
   rowId: (row: Record<string, CellValue>, href: string | null) => string | null;
+};
+
+/** Opt-in per-row action slot. When provided, the grid renders ONE extra LEADING cell per row, containing
+ *  whatever `render(id, row)` returns (e.g. a follow/star toggle) for a row whose `rowId` resolves to a
+ *  non-null id; a row with a null id gets an empty lead cell so columns stay aligned. The grid stays
+ *  generic — it knows nothing about what the cell does. `rowId` carries the SAME stable-unique contract as
+ *  EditableConfig.rowId: it is used as the <tr> key when provided, so a STATEFUL rendered control (a client
+ *  toggle holding useState) can't be reused by slot on a re-sort and show the wrong row's state — the same
+ *  freeze-on-sort bug class the editable keying fixes. Omit the prop for no lead column. */
+export type RowAction = {
+  rowId: (row: Record<string, CellValue>, href: string | null) => string | null;
+  render: (id: string, row: Record<string, CellValue>) => ReactNode;
+  /** Visually-hidden header label for the lead column (accessibility). Default: "Actions". */
+  headerLabel?: string;
 };
 
 const thBase = "px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel border-b border-fcr-line whitespace-nowrap";
@@ -66,6 +81,7 @@ export default function ListGrid({
   fmt = defaultFormatters,
   dateFormat = "iso",
   editable,
+  rowAction,
 }: {
   result: TabularResult;
   sort: ReportSort;
@@ -79,6 +95,8 @@ export default function ListGrid({
   dateFormat?: DateStyle;
   /** Opt-in inline editing. Omit for the default read-only grid. See EditableConfig. */
   editable?: EditableConfig;
+  /** Opt-in per-row action slot (a leading cell). Omit for no lead column. See RowAction. */
+  rowAction?: RowAction;
 }) {
   if (result.rows.length === 0) {
     return <p className="py-10 text-center text-sm text-fcr-steel">No records match this view.</p>;
@@ -86,12 +104,17 @@ export default function ListGrid({
   // Dev-only guard: a duplicate row key makes React reuse rows by slot and silently resurrects the
   // frozen-editable-cell bug. Collect keys as we render and warn (never in prod) if editable.rowId
   // isn't unique across the result set.
-  const seenRowKeys = process.env.NODE_ENV !== "production" && editable ? new Set<string>() : null;
+  const seenRowKeys = process.env.NODE_ENV !== "production" && (editable || rowAction) ? new Set<string>() : null;
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full border-collapse">
         <thead>
           <tr>
+            {rowAction && (
+              <th className={thBase} scope="col">
+                <span className="sr-only">{rowAction.headerLabel ?? "Actions"}</span>
+              </th>
+            )}
             {result.columns.map((c) => (
               <SortableHeader key={c.key} col={c} sort={sort} status={status} baseParams={baseParams} />
             ))}
@@ -109,18 +132,24 @@ export default function ListGrid({
             // MOVE the row + its cells to the new position. Falls back to href, then index, for a row with
             // no id (which is never editable — see EditableConfig.rowId).
             const rid = editable?.rowId(row, href ?? null) ?? null;
-            const rowKey = rid ?? href ?? `row-${i}`;
+            // The per-row-action id is derived the same way; it keys the <tr> when there is no editable id,
+            // so a stateful rendered control (a client follow toggle) can't be reused by slot on a re-sort.
+            const actionId = rowAction?.rowId(row, href ?? null) ?? null;
+            const rowKey = rid ?? actionId ?? href ?? `row-${i}`;
             if (seenRowKeys) {
               if (seenRowKeys.has(rowKey)) {
                 // eslint-disable-next-line no-console
                 console.warn(
-                  `[ListGrid] duplicate row key "${rowKey}" — editable cells can freeze on sort; editable.rowId must return a unique, stable id per row.`,
+                  `[ListGrid] duplicate row key "${rowKey}" — editable cells / row actions can freeze on sort; rowId must return a unique, stable id per row.`,
                 );
               }
               seenRowKeys.add(rowKey);
             }
             return (
               <tr key={rowKey} className="hover:bg-fcr-paper/60">
+                {rowAction && (
+                  <td className={td}>{actionId ? rowAction.render(actionId, row) : null}</td>
+                )}
                 {result.columns.map((c, ci) => {
                   const text = renderCell(row[c.key] ?? null, c, fmt, dateFormat);
                   const linked = ci === 0 && href && text !== "—";
