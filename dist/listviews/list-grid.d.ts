@@ -48,7 +48,7 @@ export declare function SortableHeader({ col, sort, status, baseParams, classNam
     className?: string;
     style?: CSSProperties;
 }): import("react").JSX.Element;
-export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, topScrollbar, }: {
+export default function ListGrid({ result, sort, status, baseParams, fmt, dateFormat, editable, rowAction, stickyFirstColumn, topScrollbar, density, }: {
     result: TabularResult;
     sort: ReportSort;
     status?: string | null;
@@ -71,5 +71,9 @@ export default function ListGrid({ result, sort, status, baseParams, fmt, dateFo
     /** Opt-in: also expose the horizontal scrollbar at the TOP of the table (a synced strip above it), not only
      *  at the bottom. Off by default. Composes with stickyFirstColumn. See TableScroll. */
     topScrollbar?: boolean;
+    /** Row density. "comfortable" (default) is the standard row height; "compact" tightens body-row padding +
+     *  text so more rows fit on screen without scrolling. The header row is unchanged. Default is identical to
+     *  the prior output, so every existing consumer is untouched. */
+    density?: "comfortable" | "compact";
 }): import("react").JSX.Element;
 //# sourceMappingURL=list-grid.d.ts.map
