@@ -5,8 +5,11 @@ import { useState, useTransition } from "react";
 // S1b), extracted verbatim from fcr-sales. Optimistic: flips immediately, reverts on a server error. The
 // toggle action is INJECTED per app (`onToggle`) — same pattern as @fcr/ui/records — so each app wires its own
 // "use server" action over the shared @fcr/core/follow logic (which re-gates + persists to
-// fcr_core.record_follow, app-owned, not SF-synced). `type` is a free string: the valid set is an app concern
-// (sales: truck/trailer/customer/contact; parts: truck), and the action validates it.
+// fcr_core.record_follow, app-owned, not SF-synced). The valid record-type SET is an app concern (sales:
+// truck/trailer/customer/contact; parts: truck), so the component is GENERIC over it (`T extends string`):
+// each app passes its own closed union as `type` and T flows through to `onToggle`, preserving the app's
+// compile-time validation end-to-end (and matching the strongly-typed injected-action convention in
+// @fcr/ui/records) without this package importing any app enum.
 export function FollowButton({ type, id, initialFollowing, compact = false, onToggle, }) {
     const [following, setFollowing] = useState(initialFollowing);
     const [pending, startTransition] = useTransition();

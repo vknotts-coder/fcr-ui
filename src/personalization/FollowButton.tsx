@@ -6,24 +6,27 @@ import { useState, useTransition } from "react";
 // S1b), extracted verbatim from fcr-sales. Optimistic: flips immediately, reverts on a server error. The
 // toggle action is INJECTED per app (`onToggle`) — same pattern as @fcr/ui/records — so each app wires its own
 // "use server" action over the shared @fcr/core/follow logic (which re-gates + persists to
-// fcr_core.record_follow, app-owned, not SF-synced). `type` is a free string: the valid set is an app concern
-// (sales: truck/trailer/customer/contact; parts: truck), and the action validates it.
-export function FollowButton({
+// fcr_core.record_follow, app-owned, not SF-synced). The valid record-type SET is an app concern (sales:
+// truck/trailer/customer/contact; parts: truck), so the component is GENERIC over it (`T extends string`):
+// each app passes its own closed union as `type` and T flows through to `onToggle`, preserving the app's
+// compile-time validation end-to-end (and matching the strongly-typed injected-action convention in
+// @fcr/ui/records) without this package importing any app enum.
+export function FollowButton<T extends string>({
   type,
   id,
   initialFollowing,
   compact = false,
   onToggle,
 }: {
-  type: string;
+  type: T;
   id: string;
   initialFollowing: boolean;
   /** Compact = a star-icon-only toggle (no "Follow"/"Following" label, no min-height), so a dense list row
    *  isn't forced tall by the button. The full labeled button is the default. */
   compact?: boolean;
   /** The app's follow/unfollow action (a "use server" action passed as a prop). Called with the record
-   *  type, its id, and the desired follow state. */
-  onToggle: (type: string, id: string, follow: boolean) => Promise<void>;
+   *  type (the app's own union T), its id, and the desired follow state. */
+  onToggle: (type: T, id: string, follow: boolean) => Promise<void>;
 }) {
   const [following, setFollowing] = useState(initialFollowing);
   const [pending, startTransition] = useTransition();
