@@ -52,7 +52,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <main className="min-h-screen flex flex-col">
+    <div className="min-h-screen flex flex-col">
       {/* ===== Top bar: brand + global search ===== */}
       <header className="bg-fcr-ink text-white">
         <div className="px-3 sm:px-6 py-3 flex items-center gap-4 sm:gap-6 flex-wrap">
@@ -85,8 +85,10 @@ export function AppShell({
             {signOutSlot}
           </div>
         </div>
-        {/* object tabs */}
-        <div className="bg-fcr-ink-2 border-t border-fcr-line-dark">
+        {/* object tabs — divider uses an arbitrary value (not a theme token) so the shell needs no net-new
+            consumer token: a token Tailwind JIT can't resolve emits nothing and the border would fall back to
+            currentColor (white) on this dark header. #232b40 is the value sales/dispatch define for fcr-line-dark. */}
+        <div className="bg-fcr-ink-2 border-t border-[#232b40]">
           <div className="px-2 sm:px-6">
             <ShellTabs tabs={tabs} />
           </div>
@@ -96,7 +98,9 @@ export function AppShell({
       {firstRunSlot}
 
       {/* ===== Body: persistent left rail + page content ===== */}
-      <div className="w-full px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-5 items-start flex-1">
+      {/* <main> is a sibling of <header> (not its ancestor) so the <header> keeps its implicit banner
+          landmark — per HTML-AAM a <header> inside main/article/aside/nav/section is NOT exposed as banner. */}
+      <main className="w-full px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-5 items-start flex-1">
         <aside className="w-full lg:w-60 shrink-0 flex flex-col gap-4">
           <RailSection title="Favorites" icon={<StarIcon />}>
             {favorites.length === 0 ? (
@@ -140,8 +144,8 @@ export function AppShell({
         </aside>
 
         <div className="flex-1 min-w-0 w-full">{children}</div>
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
 

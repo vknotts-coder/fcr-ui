@@ -29,9 +29,18 @@ app already has all four.
 
 ## ⚠ Tailwind: the consumer owns the theme
 
-The components use the FCR `fcr-*` Tailwind tokens (`fcr-ink`, `fcr-line`, `fcr-red`, `fcr-steel`,
-`fcr-paper`, `fcr-amber`, `fcr-red-dark`) verbatim — `@fcr/ui` ships **no CSS of its own**. A consumer must
-add the package's built output to its Tailwind `content` so those classes are generated:
+The components use the FCR `fcr-*` Tailwind tokens verbatim — `@fcr/ui` ships **no CSS of its own**. A
+consumer must define every token the components it renders emit, because an undefined Tailwind color token
+fails **silently** (JIT emits no rule; the class falls back to `currentColor`, with no build/type/test error).
+The tokens the shipped components use:
+
+- list-views / records / reports / intake: `fcr-ink`, `fcr-line`, `fcr-red`, `fcr-steel`, `fcr-paper`,
+  `fcr-amber`, `fcr-red-dark`
+- **`@fcr/ui/shell` additionally requires** `fcr-ink-2`, `fcr-orange`, `fcr-fog` (the dark header/tab-strip
+  chrome). It does **not** add any other net-new token — the header/tab divider deliberately uses the arbitrary
+  value `border-[#232b40]` rather than a theme token, so no consumer needs a `fcr-line-dark` definition.
+
+A consumer must also add the package's built output to its Tailwind `content` so those classes are generated:
 
 ```js
 // tailwind config content globs
