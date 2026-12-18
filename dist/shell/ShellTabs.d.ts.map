@@ -1,0 +1,1 @@
+{"version":3,"file":"ShellTabs.d.ts","sourceRoot":"","sources":["../../src/shell/ShellTabs.tsx"],"names":[],"mappings":"AAUA,MAAM,MAAM,QAAQ,GAAG;IAAE,KAAK,EAAE,MAAM,CAAC;IAAC,IAAI,EAAE,MAAM,CAAC;IAAC,QAAQ,EAAE,MAAM,EAAE,CAAA;CAAE,CAAC;AAM3E,wBAAgB,SAAS,CAAC,EAAE,IAAI,EAAE,EAAE;IAAE,IAAI,EAAE,QAAQ,EAAE,CAAA;CAAE,+BAuBvD"}
