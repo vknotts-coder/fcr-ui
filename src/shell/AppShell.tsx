@@ -52,9 +52,16 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col">
+    // PRINT: the shell chrome (top bar, tab strip, left rail) must not print — the app's print surfaces are
+    // purpose-built single-page sheets (`print:block` content) that assume ALL surrounding chrome is
+    // `print:hidden` (e.g. fcr-estimating's #77 Yard walk-sheet, takeoff-print, MoneyPrintDoc). globals.css
+    // only SIZES the named pages; it never suppresses chrome. So the shell neutralizes itself for print:
+    // header + rail go `print:hidden`, and the outer/main wrappers drop their screen min-height/padding/flex
+    // so the sheet prints at full width on one page. Without this, flipping an app's *_SHELL_LIVE flag prints
+    // the nav/rail alongside the sheet and pushes it to extra pages.
+    <div className="min-h-screen flex flex-col print:block print:min-h-0 print:bg-white">
       {/* ===== Top bar: brand + global search ===== */}
-      <header className="bg-fcr-ink text-white">
+      <header className="bg-fcr-ink text-white print:hidden">
         <div className="px-3 sm:px-6 py-3 flex items-center gap-4 sm:gap-6 flex-wrap">
           <Link href={homeHref} className="flex items-center gap-3 sm:gap-4 shrink-0 hover:opacity-90">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -95,13 +102,13 @@ export function AppShell({
         </div>
       </header>
 
-      {firstRunSlot}
+      {firstRunSlot && <div className="print:hidden">{firstRunSlot}</div>}
 
       {/* ===== Body: persistent left rail + page content ===== */}
       {/* <main> is a sibling of <header> (not its ancestor) so the <header> keeps its implicit banner
           landmark — per HTML-AAM a <header> inside main/article/aside/nav/section is NOT exposed as banner. */}
-      <main className="w-full px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-5 items-start flex-1">
-        <aside className="w-full lg:w-60 shrink-0 flex flex-col gap-4">
+      <main className="w-full px-3 sm:px-6 py-5 flex flex-col lg:flex-row gap-5 items-start flex-1 print:block print:p-0 print:gap-0">
+        <aside className="w-full lg:w-60 shrink-0 flex flex-col gap-4 print:hidden">
           <RailSection title="Favorites" icon={<StarIcon />}>
             {favorites.length === 0 ? (
               <EmptyHint>Star a record or list view to pin it here.</EmptyHint>
