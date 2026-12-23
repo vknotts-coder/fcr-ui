@@ -1,89 +1,111 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent } from "react";
 
-// Makes a wide list table's horizontal scrollbar reachable at the TOP as well as the bottom. A thin top strip
-// mirrors the table's scroll width and two-way-syncs scrollLeft with the real scroll container below it, so you
-// can drag either bar. SSR / no-JS safe: the table still scrolls via its own (bottom) bar; the top strip is
-// progressive enhancement. Composes with a sticky first column: the body container is the scroll port and NO
-// CSS transform is used, so `position: sticky` on the frozen column keeps working.
+// Makes a wide list table's horizontal scroll reachable + VISIBLE at the TOP as well as the bottom. The body
+// (below) is the real scroll port — a `position: sticky` first column keeps working because the port uses no
+// CSS transform — and the top bar is a CUSTOM always-visible track + thumb that drives the body's scrollLeft
+// and mirrors from it on scroll.
+//
+// ⚠ Why a custom bar and not a styled native one: macOS Chrome uses OVERLAY scrollbars (hidden until you
+// scroll/hover), and `::-webkit-scrollbar` CSS can't force them to a persistent classic bar when the OS is set
+// to "show scroll bars when scrolling" — so the old native-strip approach rendered a 1px, invisible strip
+// there (the table scrolled via trackpad but the user saw no bar). A real div track+thumb is overlay-proof and
+// identical across platforms. Only shown when the table overflows; SSR / no-JS safe (the body still scrolls on
+// its own; the bar appears once measured).
 export function TableScroll({ children }: { children: ReactNode }) {
-  const topRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const lock = useRef(false);
-  const [width, setWidth] = useState(0);
+  const [dims, setDims] = useState({ scrollW: 0, clientW: 0, left: 0 });
+  const drag = useRef<{ startX: number; startLeft: number } | null>(null);
+
+  const read = () => {
+    const b = bodyRef.current;
+    return b ? { scrollW: b.scrollWidth, clientW: b.clientWidth, left: b.scrollLeft } : null;
+  };
+  const sync = () => {
+    const next = read();
+    if (!next) return;
+    setDims((d) => (d.scrollW === next.scrollW && d.clientW === next.clientW && d.left === next.left ? d : next));
+  };
 
   useEffect(() => {
     const body = bodyRef.current;
     if (!body) return;
-    const measure = () => setWidth((w) => (body.scrollWidth !== w ? body.scrollWidth : w));
-    measure();
-    // Safari finishes laying the table out AFTER this effect runs — especially once the display webfont loads —
-    // so scrollWidth read synchronously on mount is stale, and the top strip stayed 0-width (no bar) until a
-    // reflow (a bottom-scroll or a page scroll) nudged it. Chrome lays out before the effect, so it was fine
-    // there. Re-measure after paint, after fonts load, on resize, and whenever the body/table resizes.
+    sync();
+    // Re-measure after paint + after the display webfont loads (Safari lays the table out AFTER this effect, so
+    // an immediate read is stale), on resize, and whenever the body/table resizes.
     const raf = requestAnimationFrame(() => {
-      measure();
-      requestAnimationFrame(measure);
+      sync();
+      requestAnimationFrame(sync);
     });
-    const ro = new ResizeObserver(measure);
+    const ro = new ResizeObserver(sync);
     ro.observe(body);
     const table = body.firstElementChild;
     if (table) ro.observe(table);
-    window.addEventListener("resize", measure);
-    document.fonts?.ready?.then(() => measure()).catch(() => {});
+    window.addEventListener("resize", sync);
+    document.fonts?.ready?.then(() => sync()).catch(() => {});
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", sync);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Mirror scrollLeft between the two containers; a one-frame lock stops the echoed onScroll from looping.
-  function mirror(from: HTMLDivElement | null, to: HTMLDivElement | null) {
-    if (lock.current || !from || !to) return;
-    lock.current = true;
-    to.scrollLeft = from.scrollLeft;
-    requestAnimationFrame(() => {
-      lock.current = false;
-    });
+  const scrollRange = Math.max(0, dims.scrollW - dims.clientW);
+  const overflow = scrollRange > 1;
+  const trackW = dims.clientW; // the track spans the same visible width as the scroll port
+  const thumbW = overflow ? Math.max(28, Math.round((dims.clientW / dims.scrollW) * trackW)) : 0;
+  const trackRange = Math.max(1, trackW - thumbW);
+  const thumbLeft = overflow ? (dims.left / scrollRange) * trackRange : 0;
+
+  // Drag the thumb → set the body's scrollLeft (pointer-captured so a drag off the thumb keeps working).
+  function onThumbDown(e: RPointerEvent<HTMLDivElement>) {
+    const body = bodyRef.current;
+    if (!body) return;
+    e.preventDefault();
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    drag.current = { startX: e.clientX, startLeft: body.scrollLeft };
+  }
+  function onThumbMove(e: RPointerEvent<HTMLDivElement>) {
+    const body = bodyRef.current;
+    if (!drag.current || !body) return;
+    const dx = e.clientX - drag.current.startX;
+    body.scrollLeft = drag.current.startLeft + (dx / trackRange) * scrollRange;
+  }
+  function onThumbUp(e: RPointerEvent<HTMLDivElement>) {
+    drag.current = null;
+    (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
   }
 
   return (
     <div>
-      <style>{TOPBAR_CSS}</style>
-      {/* Always rendered (no overflow gate): when the inner width is <= the strip's own width the browser shows
-          no bar, so there's nothing to get wrong if the width hasn't measured yet — once it measures, the bar
-          appears on its own. */}
-      <div
-        ref={topRef}
-        aria-hidden
-        onScroll={() => mirror(topRef.current, bodyRef.current)}
-        className="fcr-topscroll overflow-x-auto overflow-y-hidden"
-      >
-        <div style={{ width, height: 1 }} />
-      </div>
-      <div
-        ref={bodyRef}
-        onScroll={() => {
-          mirror(bodyRef.current, topRef.current);
-          // Self-heal: the first real scroll proves the table is laid out, so re-sync the strip width.
-          const b = bodyRef.current;
-          if (b) setWidth((w) => (b.scrollWidth !== w ? b.scrollWidth : w));
-        }}
-        className="overflow-x-auto"
-      >
+      {overflow && (
+        <div
+          aria-hidden
+          style={{ height: 12, borderRadius: 6, background: "#e6eaf0", position: "relative", marginBottom: 6, touchAction: "none" }}
+        >
+          <div
+            onPointerDown={onThumbDown}
+            onPointerMove={onThumbMove}
+            onPointerUp={onThumbUp}
+            onPointerCancel={onThumbUp}
+            style={{
+              position: "absolute",
+              top: 1,
+              height: 10,
+              width: thumbW,
+              left: Math.min(Math.max(0, thumbLeft), trackRange),
+              background: "#8a93a3",
+              borderRadius: 5,
+              cursor: "grab",
+            }}
+          />
+        </div>
+      )}
+      <div ref={bodyRef} onScroll={sync} className="overflow-x-auto">
         {children}
       </div>
     </div>
   );
 }
-
-// Force a persistent, grabbable horizontal bar on the top strip — macOS overlay scrollbars would otherwise hide
-// a ~1px-tall strip until hover. Scoped to .fcr-topscroll so it never restyles the page's other scrollbars.
-const TOPBAR_CSS = `
-.fcr-topscroll{scrollbar-width:thin;scrollbar-color:rgba(31,41,55,.4) transparent}
-.fcr-topscroll::-webkit-scrollbar{height:11px;-webkit-appearance:none}
-.fcr-topscroll::-webkit-scrollbar-thumb{background:rgba(31,41,55,.4);border-radius:6px}
-.fcr-topscroll::-webkit-scrollbar-thumb:hover{background:rgba(31,41,55,.6)}
-`;
