@@ -12,9 +12,10 @@ export type CellFormatters = {
  *  across the RSC boundary into a client grid — the exact thing `fmt` (functions) cannot do. Date columns
  *  carry a `YYYY-MM-DD` calendar head, so both styles are pure string reshaping (no `new Date()`, no
  *  timezone drift).
- *  - `"iso"`  → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
- *  - `"us"`   → `MM/DD/YY`   (fcr-trailers, 2026-11-03). */
-export type DateStyle = "iso" | "us";
+ *  - `"iso"`     → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
+ *  - `"us"`      → `MM/DD/YY`   (fcr-trailers, 2026-11-03 — 2-digit year, matches its record page).
+ *  - `"us-long"` → `MM/DD/YYYY` (epic #679 — matches @fcr/core/dates.formatDate so grids == record pages). */
+export type DateStyle = "iso" | "us" | "us-long";
 /** Render a calendar-date value as the requested style. Accepts the `YYYY-MM-DD` string the reports engine
  *  emits AND a hydrated JS `Date` (neon turns a `date`/`timestamp` column into a local-midnight Date — see
  *  the fcr-neon-date-hydration lesson); for a Date it reads UTC parts so an evening-Central render can't roll
@@ -28,7 +29,7 @@ export declare const defaultFormatters: CellFormatters;
  *  normalization the display uses. `"—"` (empty/invalid) collapses to `""` (an empty date input). */
 export declare function dateInputValue(value: CellValue): string;
 /** Render a typed cell to display text. Date columns render per `dateStyle` (default `"iso"` = the historical
- *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY). money/number go through the formatters (the
+ *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY or `"us-long"` for MM/DD/YYYY). money/number go through the formatters (the
  *  built-in defaults unless overridden); null is an em dash. `dateStyle` is a serializable string, so unlike
  *  `fmt` a server page CAN pass it into a client grid. */
 export declare function renderCell(value: CellValue, col: ReportColumn, fmt?: CellFormatters, dateStyle?: DateStyle): string;

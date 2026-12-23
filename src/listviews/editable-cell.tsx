@@ -44,7 +44,7 @@ export function EditableCell({
   /** Raw current value for the input ("" = blank). For a date this is the YYYY-MM-DD calendar string. */
   initialRaw: string;
   onCommit: EditCommit;
-  /** Display style for a date cell when NOT editing (`"iso"` default / `"us"` MM/DD/YY). The editing input
+  /** Display style for a date cell when NOT editing (`"iso"` default / `"us"` MM/DD/YY / `"us-long"` MM/DD/YYYY). The editing input
    *  is always the native date picker on the raw YYYY-MM-DD value — only the resting display reshapes. */
   dateFormat?: DateStyle;
 }) {
