@@ -24,7 +24,7 @@ export type CellFormatters = { money: Formatter; number: Formatter };
  *  timezone drift).
  *  - `"iso"`  → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
  *  - `"us"`   → `MM/DD/YY`   (fcr-trailers, 2026-11-03). */
-export type DateStyle = "iso" | "us";
+export type DateStyle = "iso" | "us" | "us-long";
 
 /** Render a calendar-date value as the requested style. Accepts the `YYYY-MM-DD` string the reports engine
  *  emits AND a hydrated JS `Date` (neon turns a `date`/`timestamp` column into a local-midnight Date — see
@@ -44,11 +44,12 @@ export function formatDateCell(value: unknown, style: DateStyle = "iso"): string
     head = String(value).slice(0, 10);
   }
   if (style === "iso") return head;
-  // "us": reshape a YYYY-MM-DD head to MM/DD/YY; leave anything that isn't that shape untouched.
+  // "us" → MM/DD/YY, "us-long" → MM/DD/YYYY (epic #679, matches @fcr/core/dates.formatDate). Reshape a
+  // YYYY-MM-DD head; leave anything that isn't that shape untouched.
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(head);
   if (!m) return head;
   const [, yyyy, mm, dd] = m as unknown as [string, string, string, string];
-  return `${mm}/${dd}/${yyyy.slice(2)}`;
+  return `${mm}/${dd}/${style === "us-long" ? yyyy : yyyy.slice(2)}`;
 }
 
 // The built-in DEFAULT formatters — generic en-US USD + grouped number, matching fcr-dispatch's

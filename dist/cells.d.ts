@@ -14,7 +14,7 @@ export type CellFormatters = {
  *  timezone drift).
  *  - `"iso"`  → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
  *  - `"us"`   → `MM/DD/YY`   (fcr-trailers, 2026-11-03). */
-export type DateStyle = "iso" | "us";
+export type DateStyle = "iso" | "us" | "us-long";
 /** Render a calendar-date value as the requested style. Accepts the `YYYY-MM-DD` string the reports engine
  *  emits AND a hydrated JS `Date` (neon turns a `date`/`timestamp` column into a local-midnight Date — see
  *  the fcr-neon-date-hydration lesson); for a Date it reads UTC parts so an evening-Central render can't roll

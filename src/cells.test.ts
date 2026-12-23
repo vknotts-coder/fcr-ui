@@ -62,6 +62,12 @@ describe("formatDateCell — iso (default) vs us", () => {
     expect(formatDateCell("2026-01-05", "us")).toBe("01/05/26");
     expect(formatDateCell("2026-12-31T00:00:00", "us")).toBe("12/31/26");
   });
+  it("us-long reshapes to MM/DD/YYYY (epic #679, matches @fcr/core/dates.formatDate)", () => {
+    expect(formatDateCell("2026-01-05", "us-long")).toBe("01/05/2026");
+    expect(formatDateCell("2026-12-31T00:00:00", "us-long")).toBe("12/31/2026");
+    expect(formatDateCell(new Date(Date.UTC(2026, 0, 5)), "us-long")).toBe("01/05/2026");
+    expect(formatDateCell(null, "us-long")).toBe("—");
+  });
   it("hydrated JS Date reads UTC parts (no evening-Central day rollback)", () => {
     // neon hands back a local-midnight Date for a date column; UTC getters keep the calendar day.
     const d = new Date(Date.UTC(2026, 0, 5)); // 2026-01-05

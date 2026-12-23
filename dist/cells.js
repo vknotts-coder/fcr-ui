@@ -29,12 +29,13 @@ export function formatDateCell(value, style = "iso") {
     }
     if (style === "iso")
         return head;
-    // "us": reshape a YYYY-MM-DD head to MM/DD/YY; leave anything that isn't that shape untouched.
+    // "us" → MM/DD/YY, "us-long" → MM/DD/YYYY (epic #679, matches @fcr/core/dates.formatDate). Reshape a
+    // YYYY-MM-DD head; leave anything that isn't that shape untouched.
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(head);
     if (!m)
         return head;
     const [, yyyy, mm, dd] = m;
-    return `${mm}/${dd}/${yyyy.slice(2)}`;
+    return `${mm}/${dd}/${style === "us-long" ? yyyy : yyyy.slice(2)}`;
 }
 // The built-in DEFAULT formatters — generic en-US USD + grouped number, matching fcr-dispatch's
 // fmtMoney/fmtNumber (null/blank/non-finite → "—"). `fmt` is OPTIONAL: a consumer that wants these (every
