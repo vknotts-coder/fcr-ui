@@ -129,7 +129,11 @@ export function ColumnControl({
         <div
           role="group"
           aria-label="Show, hide and reorder columns"
-          className="absolute z-20 mt-1 w-72 rounded-lg border-2 border-fcr-line bg-white p-3 shadow-lg"
+          // Anchor to the button's RIGHT edge so the panel opens leftward: the Columns button sits in a
+          // right-aligned list toolbar, so a left-anchored fixed-width panel spilled off the right edge of
+          // the viewport and clipped ("half the menu is cut off"). `max-w` keeps it on-screen on narrow
+          // viewports too, where even a right-anchored 288px panel could run past the left edge.
+          className="absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border-2 border-fcr-line bg-white p-3 shadow-lg"
         >
           <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel">
             Show, hide &amp; reorder columns

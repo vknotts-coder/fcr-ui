@@ -87,7 +87,12 @@ export function ColumnControl({ columns, actions, lockedLeading = 1, }) {
         });
     }
     const btn = "px-2.5 py-1 rounded text-xs font-semibold border border-fcr-line text-fcr-steel hover:border-fcr-red hover:text-fcr-red disabled:opacity-50";
-    return (_jsxs("div", { ref: rootRef, className: "relative inline-block text-left", children: [_jsx("button", { type: "button", className: btn, onClick: () => setOpen((v) => !v), "aria-expanded": open, children: "Columns" }), open && (_jsxs("div", { role: "group", "aria-label": "Show, hide and reorder columns", className: "absolute z-20 mt-1 w-72 rounded-lg border-2 border-fcr-line bg-white p-3 shadow-lg", children: [_jsx("p", { className: "mb-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel", children: "Show, hide & reorder columns" }), _jsx("ul", { className: "max-h-72 space-y-0.5 overflow-y-auto", children: order.map((col, i) => {
+    return (_jsxs("div", { ref: rootRef, className: "relative inline-block text-left", children: [_jsx("button", { type: "button", className: btn, onClick: () => setOpen((v) => !v), "aria-expanded": open, children: "Columns" }), open && (_jsxs("div", { role: "group", "aria-label": "Show, hide and reorder columns", 
+                // Anchor to the button's RIGHT edge so the panel opens leftward: the Columns button sits in a
+                // right-aligned list toolbar, so a left-anchored fixed-width panel spilled off the right edge of
+                // the viewport and clipped ("half the menu is cut off"). `max-w` keeps it on-screen on narrow
+                // viewports too, where even a right-anchored 288px panel could run past the left edge.
+                className: "absolute right-0 z-20 mt-1 w-72 max-w-[calc(100vw-2rem)] rounded-lg border-2 border-fcr-line bg-white p-3 shadow-lg", children: [_jsx("p", { className: "mb-2 text-[10px] font-bold uppercase tracking-widest text-fcr-steel", children: "Show, hide & reorder columns" }), _jsx("ul", { className: "max-h-72 space-y-0.5 overflow-y-auto", children: order.map((col, i) => {
                             const locked = i < lock;
                             // Forbid hiding the last visible column (empty grid). Locked leaders are always visible.
                             const blockHide = !col.hidden && visibleCount <= 1;
