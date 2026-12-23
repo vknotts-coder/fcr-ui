@@ -1,1 +1,1 @@
-{"version":3,"file":"table-scroll.d.ts","sourceRoot":"","sources":["../../src/listviews/table-scroll.tsx"],"names":[],"mappings":"AAEA,OAAO,EAA+B,KAAK,SAAS,EAAE,MAAM,OAAO,CAAC;AAOpE,wBAAgB,WAAW,CAAC,EAAE,QAAQ,EAAE,EAAE;IAAE,QAAQ,EAAE,SAAS,CAAA;CAAE,+BAsEhE"}
+{"version":3,"file":"table-scroll.d.ts","sourceRoot":"","sources":["../../src/listviews/table-scroll.tsx"],"names":[],"mappings":"AAEA,OAAO,EAA+B,KAAK,SAAS,EAAsC,MAAM,OAAO,CAAC;AAaxG,wBAAgB,WAAW,CAAC,EAAE,QAAQ,EAAE,EAAE;IAAE,QAAQ,EAAE,SAAS,CAAA;CAAE,+BA+FhE"}
