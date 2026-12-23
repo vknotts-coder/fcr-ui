@@ -77,7 +77,7 @@ export default function ListGrid({ result, sort, sorts, maxSorts, status, basePa
      *  search term). See SortableHeader. Omit when all page state lives in the route path. */
     baseParams?: Record<string, string | undefined>;
     fmt?: CellFormatters;
-    /** How date cells render: `"iso"` (YYYY-MM-DD, default) or `"us"` (MM/DD/YY). Serializable, so a server
+    /** How date cells render: `"iso"` (YYYY-MM-DD, default), `"us"` (MM/DD/YY) or `"us-long"` (MM/DD/YYYY). Serializable, so a server
      *  page can set it (unlike `fmt`). Also threaded into editable date cells so an edited date reads the same. */
     dateFormat?: DateStyle;
     /** Opt-in inline editing. Omit for the default read-only grid. See EditableConfig. */

@@ -22,8 +22,9 @@ export type CellFormatters = { money: Formatter; number: Formatter };
  *  across the RSC boundary into a client grid — the exact thing `fmt` (functions) cannot do. Date columns
  *  carry a `YYYY-MM-DD` calendar head, so both styles are pure string reshaping (no `new Date()`, no
  *  timezone drift).
- *  - `"iso"`  → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
- *  - `"us"`   → `MM/DD/YY`   (fcr-trailers, 2026-11-03). */
+ *  - `"iso"`     → `YYYY-MM-DD` (the long-standing default; unchanged for every app that doesn't opt in).
+ *  - `"us"`      → `MM/DD/YY`   (fcr-trailers, 2026-11-03 — 2-digit year, matches its record page).
+ *  - `"us-long"` → `MM/DD/YYYY` (epic #679 — matches @fcr/core/dates.formatDate so grids == record pages). */
 export type DateStyle = "iso" | "us" | "us-long";
 
 /** Render a calendar-date value as the requested style. Accepts the `YYYY-MM-DD` string the reports engine
@@ -81,7 +82,7 @@ export function dateInputValue(value: CellValue): string {
 }
 
 /** Render a typed cell to display text. Date columns render per `dateStyle` (default `"iso"` = the historical
- *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY). money/number go through the formatters (the
+ *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY or `"us-long"` for MM/DD/YYYY). money/number go through the formatters (the
  *  built-in defaults unless overridden); null is an em dash. `dateStyle` is a serializable string, so unlike
  *  `fmt` a server page CAN pass it into a client grid. */
 export function renderCell(

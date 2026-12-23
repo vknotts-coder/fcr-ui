@@ -66,7 +66,7 @@ export function dateInputValue(value) {
     return iso === "—" ? "" : iso;
 }
 /** Render a typed cell to display text. Date columns render per `dateStyle` (default `"iso"` = the historical
- *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY). money/number go through the formatters (the
+ *  YYYY-MM-DD head; a consumer passes `"us"` for MM/DD/YY or `"us-long"` for MM/DD/YYYY). money/number go through the formatters (the
  *  built-in defaults unless overridden); null is an em dash. `dateStyle` is a serializable string, so unlike
  *  `fmt` a server page CAN pass it into a client grid. */
 export function renderCell(value, col, fmt = defaultFormatters, dateStyle = "iso") {

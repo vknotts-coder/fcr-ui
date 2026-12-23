@@ -15,9 +15,10 @@ import { renderCell, formatDateCell, cellTd, cellTdNum, defaultFormatters, type 
 /** A grouped report's group label is a plain string — a status/enum, or a date bucket ("2026-03-09" /
  *  "2026-03" / "2026"). Reshape ONLY a full YYYY-MM-DD day bucket to the requested style; month/year buckets
  *  and non-date labels pass through untouched (running them through formatDateCell would slice a long label
- *  to 10 chars). So `dateFormat="us"` reaches grouped-by-day labels too, not just tabular detail cells. */
+ *  to 10 chars). So a non-iso `dateFormat` ("us"/"us-long") reaches grouped-by-day labels too, not just
+ *  tabular detail cells — reshape with the SAME style the caller requested so labels and cells never diverge. */
 function fmtGroupLabel(v: string, dateStyle: DateStyle): string {
-  return dateStyle === "us" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateCell(v, "us") : v;
+  return dateStyle !== "iso" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? formatDateCell(v, dateStyle) : v;
 }
 
 // ── Cell formatting ────────────────────────────────────────────────────────────────────────────────
