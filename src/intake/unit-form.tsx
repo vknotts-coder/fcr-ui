@@ -180,7 +180,11 @@ export default function UnitForm({
             {" → "}
             <span className="font-medium">{needsConfirm.to ?? "—"}</span>{" "}
             <span className="text-fcr-steel">
-              ({needsConfirm.transition === "backwards" ? "moves backwards" : "skips stages"})
+              ({needsConfirm.transition === "backwards"
+                ? "moves backwards"
+                : needsConfirm.transition === "skip"
+                  ? "skips stages"
+                  : "out of order"})
             </span>
             .
           </p>
