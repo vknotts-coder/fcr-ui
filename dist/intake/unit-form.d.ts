@@ -1,5 +1,5 @@
 import { type ReactNode } from "react";
-import { type FormField, type ValidationError, type DuplicateHit } from "@fcr/core/intake";
+import { type FormField, type ValidationError, type DuplicateHit, type OutOfOrderConfirm } from "@fcr/core/intake";
 import { type PickerHit } from "./record-picker.js";
 /** Wiring for the coordinated account + contact typeahead pickers. When supplied, UnitForm renders
  *  these two columns as searchable RecordPickers instead of plain sf-id text inputs: the account
@@ -31,6 +31,11 @@ export interface AccountContactConfig {
 export interface FormState {
     errors?: ValidationError[];
     duplicates?: DuplicateHit[];
+    /** #667 confirm gate: set when an EDIT's status move is out of order (backwards/skip) and the user has
+     *  not yet confirmed. The app's edit action returns updateUnit's `needsConfirm` bounce here; UnitForm
+     *  renders the "set it anyway?" panel + a submit that carries `__confirm_out_of_order=1`, which the
+     *  action reads into `confirmOutOfOrder`. Absent for trailers and for a dark (reciprocal-off) truck app. */
+    needsConfirm?: OutOfOrderConfirm;
 }
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 export interface UnitFormProps {

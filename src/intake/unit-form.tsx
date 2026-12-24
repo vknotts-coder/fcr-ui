@@ -16,6 +16,7 @@ import {
   type FormField,
   type ValidationError,
   type DuplicateHit,
+  type OutOfOrderConfirm,
 } from "@fcr/core/intake";
 import { RecordPicker, ContactSelect, type PickerHit } from "./record-picker.js";
 import {
@@ -55,6 +56,11 @@ export interface AccountContactConfig {
 export interface FormState {
   errors?: ValidationError[];
   duplicates?: DuplicateHit[];
+  /** #667 confirm gate: set when an EDIT's status move is out of order (backwards/skip) and the user has
+   *  not yet confirmed. The app's edit action returns updateUnit's `needsConfirm` bounce here; UnitForm
+   *  renders the "set it anyway?" panel + a submit that carries `__confirm_out_of_order=1`, which the
+   *  action reads into `confirmOutOfOrder`. Absent for trailers and for a dark (reciprocal-off) truck app. */
+  needsConfirm?: OutOfOrderConfirm;
 }
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
@@ -94,6 +100,7 @@ export default function UnitForm({
   const [state, formAction, pending] = useActionState(action, {} as FormState);
   const errors = state.errors ?? [];
   const duplicates = state.duplicates ?? [];
+  const needsConfirm = state.needsConfirm;
   const errorFields = new Set(errors.map((e) => e.field).filter(Boolean) as string[]);
 
   // New-customer-capable path (opt-in, create mode only): the account/contact selection state lives in
@@ -164,6 +171,27 @@ export default function UnitForm({
         </div>
       )}
 
+      {needsConfirm && (
+        <div className="bg-fcr-amber/10 border border-fcr-amber/50 rounded-xl p-4" role="alert">
+          <div className="text-sm font-semibold text-fcr-ink mb-1">{needsConfirm.message}</div>
+          <p className="text-sm text-fcr-ink">
+            Status would move{" "}
+            <span className="font-medium">{needsConfirm.from ?? "—"}</span>
+            {" → "}
+            <span className="font-medium">{needsConfirm.to ?? "—"}</span>{" "}
+            <span className="text-fcr-steel">
+              ({needsConfirm.transition === "backwards"
+                ? "moves backwards"
+                : needsConfirm.transition === "skip"
+                  ? "skips stages"
+                  : "out of order"})
+            </span>
+            .
+          </p>
+          <p className="text-xs text-fcr-steel mt-1">Choosing “Set it anyway” will save this status.</p>
+        </div>
+      )}
+
       {/* New-customer-capable account/contact lives OUTSIDE the section cards — CustomerContactFields
           renders its own Customer/Contact cards, so wrapping it in a section card would double-nest. It
           owns its own existing/new selection state (so UnitForm carries none for this path). */}
@@ -226,6 +254,22 @@ export default function UnitForm({
             className="border border-fcr-amber text-fcr-ink hover:bg-fcr-amber/20 disabled:opacity-60 transition-colors font-semibold rounded-md px-4 py-2.5 uppercase tracking-wider text-sm"
           >
             Create anyway
+          </button>
+        )}
+        {needsConfirm && (
+          // Same first-click-carries-the-flag pattern as __confirm_duplicate: the submit button owns the
+          // name/value so the flag is in the FIRST click's FormData. A click-handler-driven hidden input
+          // is flushed by React only AFTER the browser serialized the form, so the first click would
+          // submit without it and appear to do nothing. The app's edit action reads __confirm_out_of_order
+          // and threads confirmOutOfOrder:true into updateUnit (wired per-app at repin, #667 step 4).
+          <button
+            type="submit"
+            name="__confirm_out_of_order"
+            value="1"
+            disabled={pending}
+            className="border border-fcr-amber text-fcr-ink hover:bg-fcr-amber/20 disabled:opacity-60 transition-colors font-semibold rounded-md px-4 py-2.5 uppercase tracking-wider text-sm"
+          >
+            Set it anyway
           </button>
         )}
         <a href={cancelHref} className="text-sm text-fcr-steel hover:text-fcr-ink">Cancel</a>
