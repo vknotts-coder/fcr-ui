@@ -8,7 +8,12 @@ import { usePathname } from "next/navigation";
 // decides WHICH tabs exist (each app flag/role gates them) and passes them here as plain data. Each tab's
 // `prefixes` are matched against the pathname: "/" is an exact match (Home), every other prefix matches that
 // path and anything under it.
-export type ShellTab = { label: string; href: string; prefixes: string[] };
+//
+// `badge` is an optional to-do count a consuming app can attach to a tab (e.g. estimating's Photo Estimates
+// red "N to do" pill). The app computes the number server-side and passes it as plain data; the strip renders
+// a red pill only when it's > 0. Kept generic (a number, styled here) so the shell owns one consistent pill
+// across apps and no consumer re-implements the markup. Falsy/absent/0 → no pill.
+export type ShellTab = { label: string; href: string; prefixes: string[]; badge?: number };
 
 function isActive(pathname: string, prefixes: string[]): boolean {
   return prefixes.some((p) => (p === "/" ? pathname === "/" : pathname === p || pathname.startsWith(p + "/")));
@@ -32,6 +37,14 @@ export function ShellTabs({ tabs }: { tabs: ShellTab[] }) {
             }`}
           >
             {t.label}
+            {t.badge ? (
+              <span
+                className="ml-1.5 inline-flex min-w-[1.15rem] items-center justify-center rounded-full bg-fcr-red px-1 text-[10px] font-bold leading-none text-white normal-case tracking-normal"
+                aria-label={`${t.badge} to do`}
+              >
+                {t.badge}
+              </span>
+            ) : null}
           </Link>
         );
       })}
